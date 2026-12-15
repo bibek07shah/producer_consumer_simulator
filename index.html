@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Producer-Consumer Semaphore Simulator</title>
+<style>
+:root{--navy:#172f55;--blue:#2f65ad;--green:#16834a;--purple:#7042ad;--red:#c44b4b;--bg:#f2f5fb;--ink:#19263b;--muted:#66758d;--line:#dce4f0}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);font-family:Inter,Segoe UI,Arial,sans-serif;color:var(--ink)}
+header{background:linear-gradient(115deg,#142e53,#3265a8);color:white;padding:24px max(20px,calc((100% - 1180px)/2));}
+header h1{margin:0;font-size:clamp(23px,3vw,34px)}header p{margin:8px 0 0;color:#d9e7ff}
+nav{display:flex;gap:8px;flex-wrap:wrap;max-width:1180px;margin:18px auto 0;padding:0 18px}
+nav button{width:auto;margin:0;background:#e5ebf5;color:#29466f;padding:10px 16px}
+nav button.active{background:var(--navy);color:white}
+main{max-width:1180px;margin:18px auto;padding:0 18px 35px}
+.panel{background:white;border:1px solid var(--line);border-radius:14px;box-shadow:0 5px 18px #19365b0b;overflow:hidden}
+.panel h2{font-size:18px;margin:0;padding:15px 17px;background:#eaf0fa;color:var(--navy)}
+.page{display:none}.page.active{display:block}
+.layout{display:grid;grid-template-columns:245px minmax(300px,1fr) 270px;gap:14px}
+.pad{padding:16px}.field{margin-bottom:13px}.field label{display:block;font-size:13px;font-weight:700;margin-bottom:6px}.field input{width:100%;padding:9px;border:1px solid #c6d2e3;border-radius:8px;font-size:15px}
+button{border:0;border-radius:9px;padding:10px 13px;font-weight:700;cursor:pointer;font-size:14px}button:disabled{opacity:.45;cursor:not-allowed}
+.btn{width:100%;margin:4px 0}.primary{background:#16834a;color:white}.secondary{background:#e8eef8;color:#27466f}.dark{background:#213e68;color:white}.danger{background:#fae9e9;color:#9c3434}
+.status{background:#eff5ff;border-radius:9px;padding:11px;font-size:13px;line-height:1.45;margin-top:10px;min-height:54px}
+.buffer{padding:18px}.slots{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}.slot{min-height:78px;border:2px dashed #b9c6d8;border-radius:10px;background:#f7f9fc;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#74839a;font-weight:700;font-size:13px}.slot.filled{background:#e8f7ed;border:2px solid #62ae7d;color:#176b3c}.slot small{font-size:10px;font-weight:500;margin-top:5px}
+.buffer-caption{text-align:center;color:var(--muted);font-size:13px;margin-top:12px}
+.actors{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:0 16px 15px}.actor{border-radius:11px;padding:13px;text-align:center}.actor.p{background:#eef9f1;border:1px solid #b9dfc5}.actor.c{background:#f5effd;border:1px solid #d4c1ef}.actor h3{margin:0 0 8px}.actor.p h3{color:var(--green)}.actor.c h3{color:var(--purple)}.actor strong{font-size:14px}.actor p{font-size:12px;margin:6px 0;color:var(--muted)}
+.sems{padding:13px 16px 16px}.semrow{display:flex;justify-content:space-between;padding:8px 2px;border-bottom:1px solid #edf1f6;font-size:13px}.semrow:last-child{border:0}.semrow b{font-variant-numeric:tabular-nums}
+.log{height:310px;overflow:auto;padding:12px 14px;font:12px/1.6 Consolas,monospace}.log div{padding:4px 0;border-bottom:1px solid #edf1f6}.log .prod{color:#16834a}.log .cons{color:#7042ad}.log .warn{color:#bb6a18}.log .sys{color:#53647e}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:14px 0}.stat{padding:15px;background:white;border:1px solid var(--line);border-radius:12px}.stat span{font-size:12px;color:var(--muted)}.stat b{display:block;font-size:25px;margin-top:7px}
+.progress{height:10px;background:#e8edf5;border-radius:20px;overflow:hidden;margin-top:8px}.progress i{display:block;height:100%;width:0;background:#27915a;transition:width .2s}
+.info-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;padding:16px}.info{background:#f6f8fc;border:1px solid var(--line);border-radius:10px;padding:13px}.info b{display:block;margin-bottom:6px;color:var(--navy)}.info p{margin:0;color:#52627a;font-size:13px;line-height:1.5}
+.codewrap{padding:16px}.codewrap pre{white-space:pre;overflow:auto;background:#111d30;color:#e1eafa;padding:18px;border-radius:10px;font:12px/1.6 Consolas,monospace}.hint{padding:12px 15px;background:#fff8e9;border:1px solid #f0dfb4;border-radius:10px;font-size:13px;line-height:1.5}
+footer{max-width:1180px;margin:0 auto 25px;padding:0 18px;color:#718097;font-size:12px}
+@media(max-width:900px){.layout{grid-template-columns:1fr}.stats{grid-template-columns:repeat(2,1fr)}.info-grid{grid-template-columns:1fr}.log{height:220px}}
+@media(max-width:480px){.slots{gap:4px}.slot{min-height:65px;font-size:11px}.actors{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header><h1>Producer-Consumer Problem</h1><p>Operating Systems · Bounded-buffer synchronization using semaphores</p></header>
+<nav>
+<button class="active" data-page="sim">Simulation</button><button data-page="statsPage">Statistics</button><button data-page="concepts">Concepts</button><button data-page="source">C Source Code</button>
+</nav>
+<main>
+<section class="page active" id="sim">
+<div class="layout">
+<div class="panel"><h2>Simulation Controls</h2><div class="pad">
+<div class="field"><label for="capacity">Buffer capacity (2–5)</label><input id="capacity" type="number" min="2" max="5" value="5"></div>
+<div class="field"><label for="total">Total items (1–30)</label><input id="total" type="number" min="1" max="30" value="10"></div>
+<div class="field"><label for="speed">Automatic speed</label><input id="speed" type="range" min="250" max="1800" step="50" value="850"><small id="speedLabel">850 ms</small></div>
+<button class="btn primary" id="auto">▶ Start automatic</button>
+<button class="btn dark" id="step">➜ Next step</button>
+<button class="btn secondary" id="pause" disabled>Ⅱ Pause</button>
+<button class="btn danger" id="reset">↻ Reset</button>
+<div class="status" id="status">Ready. Choose automatic simulation or execute one step at a time.</div>
+</div></div>
+<div class="panel"><h2>Shared Buffer</h2><div class="buffer"><div class="slots" id="slots"></div><div class="buffer-caption" id="bufferCaption">0 of 5 slots occupied</div></div>
+<div class="actors"><div class="actor p"><h3>🏭 Producer</h3><strong id="pstate">Ready</strong><p id="pcount">Produced: 0</p><p>Waits if the buffer is full</p></div><div class="actor c"><h3>🛒 Consumer</h3><strong id="cstate">Ready</strong><p id="ccount">Consumed: 0</p><p>Waits if the buffer is empty</p></div></div>
+<div class="sems"><div class="semrow"><span>EMPTY · free slots</span><b id="empty">5</b></div><div class="semrow"><span>FULL · available items</span><b id="full">0</b></div><div class="semrow"><span>MUTEX · critical section</span><b id="mutex">Unlocked (1)</b></div></div></div>
+<div class="panel"><h2>Process Activity Log</h2><div class="log" id="log"><div class="sys">Waiting for simulation…</div></div></div>
+</div></section>
+<section class="page" id="statsPage">
+<div class="stats"><div class="stat"><span>Items produced</span><b id="sProduced">0</b></div><div class="stat"><span>Items consumed</span><b id="sConsumed">0</b></div><div class="stat"><span>Producer waits</span><b id="sPwait">0</b></div><div class="stat"><span>Consumer waits</span><b id="sCwait">0</b></div></div>
+<div class="panel"><h2>Buffer Utilization</h2><div class="pad"><b id="utilText">0% occupied</b><div class="progress"><i id="utilBar"></i></div><p style="color:#66758d;font-size:13px">Utilization is the current number of occupied slots divided by the total buffer capacity.</p></div></div>
+</section>
+<section class="page" id="concepts">
+<div class="panel"><h2>How the synchronization works</h2><div class="info-grid">
+<div class="info"><b>EMPTY semaphore</b><p>Counts available buffer slots. The producer waits when its value reaches zero.</p></div>
+<div class="info"><b>FULL semaphore</b><p>Counts items waiting in the buffer. The consumer waits when its value is zero.</p></div>
+<div class="info"><b>MUTEX</b><p>Allows only one thread at a time to modify the shared buffer (critical section).</p></div>
+<div class="info"><b>Producer operation</b><p>wait(empty) → wait(mutex) → insert item → signal(mutex) → signal(full).</p></div>
+<div class="info"><b>Consumer operation</b><p>wait(full) → wait(mutex) → remove item → signal(mutex) → signal(empty).</p></div>
+<div class="info"><b>Race-condition prevention</b><p>The mutex protects shared buffer updates so producer and consumer cannot modify it simultaneously.</p></div>
+</div></div>
+<div class="hint" style="margin-top:14px"><b>Deadlock note:</b> This standard ordering avoids the common bounded-buffer deadlock: each process waits for an available slot/item before entering the critical section protected by the mutex.</div>
+</section>
+<section class="page" id="source">
+<div class="panel"><h2>POSIX C implementation (pthread + semaphores)</h2><div class="codewrap">
+<p style="font-size:13px;color:#596981">This is the C implementation for Linux/WSL. The browser simulation above is a visual teaching model; it does not execute this C code.</p>
+<pre id="csource">#include &lt;stdio.h&gt;
+#include &lt;pthread.h&gt;
+#include &lt;semaphore.h&gt;
+#include &lt;unistd.h&gt;
+
+#define SIZE 5
+#define ITEMS 5
+
+int buffer[SIZE], in = 0, out = 0;
+sem_t empty, full, mutex;
+
+void *producer(void *arg) {
+    for (int item = 1; item &lt;= ITEMS; item++) {
+        sem_wait(&amp;empty);
+        sem_wait(&amp;mutex);
+
+        buffer[in] = item;
+        printf("Produced: %d\\n", item);
+        in = (in + 1) % SIZE;
+
+        sem_post(&amp;mutex);
+        sem_post(&amp;full);
+        sleep(1);
+    }
+    return NULL;
+}
+
+void *consumer(void *arg) {
+    for (int i = 1; i &lt;= ITEMS; i++) {
+        sem_wait(&amp;full);
+        sem_wait(&amp;mutex);
+
+        int item = buffer[out];
+        printf("Consumed: %d\\n", item);
+        out = (out + 1) % SIZE;
+
+        sem_post(&amp;mutex);
+        sem_post(&amp;empty);
+        sleep(2);
+    }
+    return NULL;
+}
+
+int main(void) {
+    pthread_t p, c;
+
+    sem_init(&amp;empty, 0, SIZE);
+    sem_init(&amp;full, 0, 0);
+    sem_init(&amp;mutex, 0, 1);
+
+    pthread_create(&amp;p, NULL, producer, NULL);
+    pthread_create(&amp;c, NULL, consumer, NULL);
+
+    pthread_join(p, NULL);
+    pthread_join(c, NULL);
+
+    sem_destroy(&amp;empty);
+    sem_destroy(&amp;full);
+    sem_destroy(&amp;mutex);
+    return 0;
+}</pre>
+<button class="btn secondary" id="copyCode" style="max-width:180px">Copy C source code</button>
+<div class="hint">Compile on Linux/WSL: <code>gcc producer.c -o producer -pthread</code><br>Run: <code>./producer</code></div>
+</div></div>
+</section>
+</main>
+<footer>Educational simulator for the Operating Systems Producer-Consumer bounded-buffer problem.</footer>
+<script>
+const $=id=>document.getElementById(id);
+document.querySelectorAll('nav button').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('active',x===b));document.querySelectorAll('.page').forEach(x=>x.classList.toggle('active',x.id===b.dataset.page))}));
+class Semaphore{constructor(v){this.value=v}wait(){if(this.value<=0)return false;this.value--;return true}signal(){this.value++}}
+let cap=5,total=10,buf=[],empty=new Semaphore(5),full=new Semaphore(0),mutex=new Semaphore(1),made=0,eaten=0,pwait=0,cwait=0,mode='idle',timer=null,paused=false;
+function log(s,cls='sys'){let d=document.createElement('div');d.className=cls;d.textContent='['+new Date().toLocaleTimeString()+'] '+s;$('log').appendChild(d);$('log').scrollTop=$('log').scrollHeight}
+function render(){let slots=$('slots');slots.innerHTML='';for(let i=0;i<cap;i++){let d=document.createElement('div');d.className='slot'+(buf[i]!==undefined?' filled':'');d.innerHTML=buf[i]!==undefined?'📦 '+buf[i]+'<small>Occupied</small>':'—<small>Empty</small>';slots.appendChild(d)}
+$('bufferCaption').textContent=buf.length+' of '+cap+' slots occupied';$('empty').textContent=empty.value;$('full').textContent=full.value;$('mutex').textContent=mutex.value?'Unlocked (1)':'Locked (0)';$('pcount').textContent='Produced: '+made;$('ccount').textContent='Consumed: '+eaten;$('sProduced').textContent=made;$('sConsumed').textContent=eaten;$('sPwait').textContent=pwait;$('sCwait').textContent=cwait;let pct=Math.round(buf.length/cap*100);$('utilText').textContent=pct+'% occupied';$('utilBar').style.width=pct+'%'}
+function reset(){clearTimeout(timer);timer=null;paused=false;mode='idle';cap=Math.max(2,Math.min(5,+$('capacity').value||5));total=Math.max(1,Math.min(30,+$('total').value||10));buf=[];empty=new Semaphore(cap);full=new Semaphore(0);mutex=new Semaphore(1);made=eaten=pwait=cwait=0;$('capacity').disabled=$('total').disabled=false;$('auto').disabled=false;$('step').disabled=false;$('pause').disabled=true;$('pause').textContent='Ⅱ Pause';$('status').textContent='Reset complete. Choose automatic simulation or step mode.';$('pstate').textContent=$('cstate').textContent='Ready';$('log').innerHTML='<div class="sys">Simulation reset.</div>';render()}
+function finish(){if(made===total&&eaten===total){mode='done';clearTimeout(timer);$('status').textContent='Completed: every produced item was consumed.';$('pstate').textContent=$('cstate').textContent='Finished';$('auto').disabled=false;$('step').disabled=true;$('pause').disabled=true;log('Simulation completed successfully.');return true}return false}
+function operation(){
+ if(mode==='idle'){cap=Math.max(2,Math.min(5,+$('capacity').value||5));total=Math.max(1,Math.min(30,+$('total').value||10));reset();mode='step';$('capacity').disabled=$('total').disabled=true;log('Simulation started in step mode.')}
+ if(mode==='done')return;
+
+ // Alternate naturally according to buffer availability:
+ // produce while there is room; consume when the buffer is full
+ // or when the producer has finished. This prevents producer starvation.
+ const shouldConsume = eaten < made && (empty.value === 0 || made === total);
+ if(!shouldConsume && made < total){
+  if(empty.wait()){
+   mutex.wait();let item=made+1;buf.push(item);made++;
+   mutex.signal();full.signal();
+   $('pstate').textContent='Produced item '+item;
+   log('Producer: wait(empty), lock(mutex), insert '+item+', unlock, signal(full).','prod');
+  } else {
+   pwait++;$('pstate').textContent='Waiting — buffer full';
+   log('Producer blocked: buffer is full; consumer can now run.','warn');
+  }
+ } else if(eaten < made){
+  if(full.wait()){
+   mutex.wait();let item=buf.shift();eaten++;
+   mutex.signal();empty.signal();
+   $('cstate').textContent='Consumed item '+item;
+   log('Consumer: wait(full), lock(mutex), remove '+item+', unlock, signal(empty).','cons');
+  } else {
+   cwait++;$('cstate').textContent='Waiting — buffer empty';
+   log('Consumer blocked: buffer is empty.','warn');
+  }
+ }
+ if(made===total && eaten===total){
+  render();finish();return;
+ }
+ if(made===total && eaten<total) $('pstate').textContent='Finished producing';
+ if(eaten===made && made<total) $('cstate').textContent='Waiting for producer';
+ render();finish()
+}
+function autoTick(){if(mode!=='auto'||paused)return;operation();if(mode==='done')return;timer=setTimeout(autoTick,+$('speed').value)}
+$('auto').addEventListener('click',()=>{reset();mode='auto';$('capacity').disabled=$('total').disabled=true;$('auto').disabled=true;$('step').disabled=true;$('pause').disabled=false;$('status').textContent='Automatic simulation running.';log('Automatic simulation started.');autoTick()});
+$('step').addEventListener('click',()=>{if(mode==='auto')return;if(mode==='done')reset();operation();if(mode!=='done')$('status').textContent='Step mode: click Next step to perform the next operation.'});
+$('pause').addEventListener('click',()=>{if(mode!=='auto')return;paused=!paused;$('pause').textContent=paused?'▶ Resume':'Ⅱ Pause';$('status').textContent=paused?'Automatic simulation paused.':'Automatic simulation resumed.';if(!paused)autoTick();else clearTimeout(timer)});
+$('reset').addEventListener('click',reset);$('speed').addEventListener('input',()=>$('speedLabel').textContent=$('speed').value+' ms');
+$('copyCode').addEventListener('click',async()=>{let t=$('csource').innerText;try{await navigator.clipboard.writeText(t);$('copyCode').textContent='Copied!';setTimeout(()=>$('copyCode').textContent='Copy C source code',1500)}catch(e){$('copyCode').textContent='Select and copy code'}});
+reset();
+</script>
+</body>
+</html>
